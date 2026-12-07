@@ -57,7 +57,7 @@ plt.axis("off")
 plt.tight_layout()
 plt.show()
 
-# Run the attacker for 10 steps without applying MTD
+# Run the attacker for 10 steps while applying MTD actions
 print("Running attacker without active MTD defense")
 print()
 
@@ -65,8 +65,24 @@ for step in range(10):
     previous_knowledge = env.k.copy()
     previous_compromised = env.z.copy()
 
-    # Action 0 means no defender action
-    obs, reward, done, truncated, info = env.step(0)
+    # Apply an IP shuffle every 3 steps
+    action = 0
+    action_name = "No defender action"
+    target_host = None
+
+    if step % 3 == 0:
+        valid_actions = np.where(info["action_mask"])[0]
+        valid_mtd_actions = valid_actions[valid_actions != 0]
+
+        if len(valid_mtd_actions) > 0:
+            action = int(valid_mtd_actions[0])
+
+            decoded_action = env.decode(action)
+            movement_type, target_host = decoded_action
+
+            action_name = f"{movement_type} on host {target_host}"
+
+    obs, reward, done, truncated, info = env.step(action)
 
     newly_known = np.where(
         (env.k == 1) & (previous_knowledge == 0)
@@ -77,6 +93,7 @@ for step in range(10):
     )[0]
 
     print(f"Step {step + 1}")
+    print(f"  Defender action: {action_name}")
     print(f"  Newly discovered hosts: {newly_known.tolist()}")
     print(f"  Newly compromised hosts: {newly_compromised.tolist()}")
     print(f"  Total compromised: {info['compromised']}")
