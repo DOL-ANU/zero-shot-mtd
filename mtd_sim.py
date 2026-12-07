@@ -43,6 +43,7 @@ PHI_TP, PHI_FP = 0.7, 0.05   # alert detection / false-positive probability
 MIN_INTERVAL = 5      # steps before a host may be reconfigured again
 SCANS_PER_STEP = 3    # hosts the attacker scans each step
 P_EXPLOIT = 0.3       # base exploit success when attacker knows the host
+BUDGET_D = 0.01
 
 
 # ----------------------------------------------------------------------------

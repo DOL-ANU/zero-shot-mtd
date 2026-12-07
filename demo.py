@@ -99,4 +99,45 @@ for step in range(10):
     print(f"  Total compromised: {info['compromised']}")
     print(f"  Attack surface: {info['surface']:.3f}")
     print(f"  Stale knowledge fraction: {info['stale_fraction']:.3f}")
+    print(f"  Movement cost: {info['cost']:.3f}")
     print()
+
+    # Draw the final network state
+final_colors = []
+
+for host in graph.nodes:
+    if env.z[host] == 1:
+        # Red = compromised
+        final_colors.append("red")
+    elif env.k[host] == 1:
+        # Yellow = known to the attacker
+        final_colors.append("gold")
+    else:
+        # Light gray = unknown and not compromised
+        final_colors.append("lightgray")
+
+plt.figure(figsize=(10, 7))
+
+nx.draw_networkx_edges(
+    graph,
+    positions,
+    alpha=0.4
+)
+
+nx.draw_networkx_nodes(
+    graph,
+    positions,
+    node_color=final_colors,
+    node_size=600
+)
+
+nx.draw_networkx_labels(
+    graph,
+    positions,
+    font_size=8
+)
+
+plt.title("Final Network State After Attacker and MTD Actions")
+plt.axis("off")
+plt.tight_layout()
+plt.show()

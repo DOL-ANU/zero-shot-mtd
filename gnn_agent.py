@@ -246,11 +246,11 @@ def zero_shot_eval(policy, args):
     for split, graphs in splits.items():
         for att in ATTACKERS:
             print(f"\n[{split}] attacker={att}  ({len(graphs)} graphs x {args.eval_seeds} seeds)")
-            print(f"{'policy':<10}{'return':>20}{'cost/host/step':>17}{'budget ok':>11}")
+            print(f"{'policy':<10}{'return':>20}{'cost/host':>17}")
             for name, pol in pols.items():
-                r = evaluate(pol, graphs, att, seeds, budget=args.budget)
+                r = evaluate(pol, graphs, att, seeds, horizon=100)
                 print(f"{name:<10}{r['return'][0]:>11.1f} +/-{r['return'][1]:>6.1f}"
-                      f"{r['cost_per_host_step'][0]:>17.4f}{r['budget_ok'][0]:>10.0%}")
+                      f"{r['cost_per_host'][0]:>17.4f}")
 
 
 if __name__ == "__main__":
