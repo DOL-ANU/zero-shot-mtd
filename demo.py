@@ -28,37 +28,10 @@ print(f"Edges: {graph.number_of_edges()}")
 print(f"Initial attack surface: {env.surface():.3f}")
 print()
 
-# Draw the initial topology
-plt.figure(figsize=(10, 7))
-
 positions = nx.spring_layout(graph, seed=123)
 
-nx.draw_networkx_edges(
-    graph,
-    positions,
-    alpha=0.4
-)
-
-nx.draw_networkx_nodes(
-    graph,
-    positions,
-    node_color="lightgray",
-    node_size=600
-)
-
-nx.draw_networkx_labels(
-    graph,
-    positions,
-    font_size=8
-)
-
-plt.title("Initial 20-Host Enterprise Network")
-plt.axis("off")
-plt.tight_layout()
-plt.show()
-
-# Run the attacker for 10 steps while applying MTD actions
-print("Running attacker without active MTD defense")
+# Run the attacker for 10 steps while applying MTD actions.
+print("Running attacker with active MTD defense")
 print()
 
 for step in range(10):
@@ -102,7 +75,7 @@ for step in range(10):
     print(f"  Movement cost: {info['cost']:.3f}")
     print()
 
-    # Draw the final network state
+# Draw initial and final states together so the demo uses one window.
 final_colors = []
 
 for host in graph.nodes:
@@ -116,11 +89,37 @@ for host in graph.nodes:
         # Light gray = unknown and not compromised
         final_colors.append("lightgray")
 
-plt.figure(figsize=(10, 7))
+fig, axes = plt.subplots(1, 2, figsize=(15, 7))
 
 nx.draw_networkx_edges(
     graph,
     positions,
+    ax=axes[0],
+    alpha=0.4
+)
+
+nx.draw_networkx_nodes(
+    graph,
+    positions,
+    node_color="lightgray",
+    ax=axes[0],
+    node_size=600
+)
+
+nx.draw_networkx_labels(
+    graph,
+    positions,
+    ax=axes[0],
+    font_size=8
+)
+
+axes[0].set_title("Initial network")
+axes[0].axis("off")
+
+nx.draw_networkx_edges(
+    graph,
+    positions,
+    ax=axes[1],
     alpha=0.4
 )
 
@@ -128,16 +127,19 @@ nx.draw_networkx_nodes(
     graph,
     positions,
     node_color=final_colors,
+    ax=axes[1],
     node_size=600
 )
 
 nx.draw_networkx_labels(
     graph,
     positions,
+    ax=axes[1],
     font_size=8
 )
 
-plt.title("Final Network State After Attacker and MTD Actions")
-plt.axis("off")
+axes[1].set_title("After attacker + MTD actions\nred=compromised, gold=known")
+axes[1].axis("off")
+
 plt.tight_layout()
 plt.show()

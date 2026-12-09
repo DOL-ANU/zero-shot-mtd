@@ -42,8 +42,10 @@ ZETA = 0.5            # scan success probability
 PHI_TP, PHI_FP = 0.7, 0.05   # alert detection / false-positive probability
 MIN_INTERVAL = 5      # steps before a host may be reconfigured again
 SCANS_PER_STEP = 3    # hosts the attacker scans each step
-P_EXPLOIT = 0.3       # base exploit success when attacker knows the host
-BUDGET_D = 0.01
+P_EXPLOIT = 0.1       # base exploit success when attacker knows the host
+RECOVERY_STEPS = 20   # incident response cleans a compromised host after this many steps
+HORIZON = 100         # default episode length used by the report experiments
+BUDGET_D = 0.01       # per-host, per-step movement-cost budget
 
 
 # ----------------------------------------------------------------------------
@@ -115,8 +117,8 @@ def attacker_scan_targets(kind, env, rng):
     n = env.n
     if kind == "random":
         return rng.choice(n, size=min(SCANS_PER_STEP, n), replace=False)
-    if kind == "greedy":     # most vulnerable hosts first (ignores what it already knows)
-        score = np.array([env.rho[v] for v in range(n)]) + 0.01 * rng.random(n)
+    if kind == "greedy":     # most vulnerable hosts first, preferring unknown hosts
+        score = env.rho + 2.0 * (env.k == 0) + 0.01 * rng.random(n)
         return np.argsort(-score)[:SCANS_PER_STEP]
     if kind == "staged":     # prefers hosts next to compromised ones, weighted by criticality
         score = env.c * env.rho + 0.01 * rng.random(n)
@@ -133,7 +135,7 @@ def attacker_scan_targets(kind, env, rng):
 class MTDEnv(_Base):
     """Action index: 0 = no-op; 1 + m*n + v = apply MTD type m to host v."""
 
-    def __init__(self, graph, attacker="greedy", horizon=200, seed=0):
+    def __init__(self, graph, attacker="greedy", horizon=HORIZON, seed=0):
         self.g = graph
         self.n = graph.number_of_nodes()
         self.attacker = attacker
@@ -179,6 +181,7 @@ class MTDEnv(_Base):
         self.k = np.zeros(self.n, dtype=np.int8)       # attacker knowledge (hidden)
         self.z = np.zeros(self.n, dtype=np.int8)       # compromised (hidden)
         self.tau = np.full(self.n, MIN_INTERVAL)       # steps since last reconfiguration
+        self.z_age = np.zeros(self.n, dtype=int)       # age of each active compromise
         self.t = 0
         return self._observe(), {"action_mask": self.action_mask()}
 
@@ -202,6 +205,11 @@ class MTDEnv(_Base):
             if self.rng.random() < self.rho[v] * self.p_exp[v]:
                 self.z[v] = 1
                 newly += self.c[v]
+        # Incident response: remove a compromise after a fixed recovery period.
+        self.z_age[self.z == 1] += 1
+        cleaned = (self.z == 1) & (self.z_age >= RECOVERY_STEPS)
+        self.z[cleaned] = 0
+        self.z_age[cleaned] = 0
         self.tau += 1
         self.t += 1
         reward = -self.surface() - newly                                 # Eq. (5)
@@ -261,10 +269,10 @@ BASELINES = {"static": static_policy, "periodic": make_periodic(),
 # ----------------------------------------------------------------------------
 # Evaluation
 # ----------------------------------------------------------------------------
-def run_episode(env, policy, seed):
+def run_episode(env, policy, seed, budget=BUDGET_D):
     rng = np.random.default_rng(seed + 10_000)
     obs, info = env.reset(seed=seed)
-    ret, cost, stale, surf, done = 0.0, 0.0, [], [], False
+    ret, cost, stale, surf, steps, done = 0.0, 0.0, [], [], 0, False
     while not done:
         a = policy(obs, info, env, rng)
         obs, r, done, _, info = env.step(a)
@@ -272,15 +280,21 @@ def run_episode(env, policy, seed):
         cost += info["cost"]
         stale.append(info["stale_fraction"])
         surf.append(info["surface"])
-    return {"return": ret, "cost_per_host": cost / env.n, "stale": float(np.mean(stale)),
+        steps += 1
+    cost_per_host = cost / env.n
+    cost_per_host_step = cost / env.n / max(steps, 1)
+    return {"return": ret, "cost_per_host": cost_per_host,
+            "cost_per_host_step": cost_per_host_step,
+            "budget_ok": float(cost_per_host_step <= budget),
+            "stale": float(np.mean(stale)),
             "surface": float(np.mean(surf)), "compromised": info["compromised"]}
 
 
-def evaluate(policy, graphs, attacker, seeds, horizon=200):
+def evaluate(policy, graphs, attacker, seeds, horizon=200, budget=BUDGET_D):
     rows = []
     for g in graphs:
         for s in seeds:
-            rows.append(run_episode(MTDEnv(g, attacker, horizon, seed=s), policy, s))
+            rows.append(run_episode(MTDEnv(g, attacker, horizon, seed=s), policy, s, budget))
     out = {}
     for key in rows[0]:
         vals = np.array([r[key] for r in rows], dtype=float)

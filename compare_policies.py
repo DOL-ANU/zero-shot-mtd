@@ -33,7 +33,9 @@ writer.writerow([
     "attack_surface",
     "compromised",
     "stale_knowledge",
-    "cost_per_host"
+    "cost_per_host",
+    "cost_per_host_step",
+    "budget_ok"
 ])
 
 for split_name, test_graphs in test_splits.items():
@@ -47,7 +49,8 @@ for split_name, test_graphs in test_splits.items():
             graphs=test_graphs,
             attacker=attacker,
             seeds=seeds,
-            horizon=30
+            horizon=30,
+            budget=0.01
         )
         writer.writerow([
             split_name,
@@ -56,7 +59,9 @@ for split_name, test_graphs in test_splits.items():
             result["surface"][0],
             result["compromised"][0],
             result["stale"][0],
-            result["cost_per_host"][0]
+            result["cost_per_host"][0],
+            result["cost_per_host_step"][0],
+            result["budget_ok"][0]
         ])
 
         print(f"{name}")
@@ -65,6 +70,8 @@ for split_name, test_graphs in test_splits.items():
         print(f"  Compromised:     {result['compromised'][0]:.2f}")
         print(f"  Stale knowledge: {result['stale'][0]:.3f}")
         print(f"  Cost per host:   {result['cost_per_host'][0]:.3f}")
+        print(f"  Cost/host/step:  {result['cost_per_host_step'][0]:.4f}")
+        print(f"  Budget satisfied: {result['budget_ok'][0]:.0%}")
         print()
 
 results_file.close()
